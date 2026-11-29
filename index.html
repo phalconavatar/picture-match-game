@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Picture Match!</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", sans-serif;
+    background: linear-gradient(160deg, #ffe29f 0%, #ffa99f 50%, #a0d8ff 100%);
+    display: flex; align-items: center; justify-content: center;
+    color: #333;
+    padding: 16px 0;
+  }
+  .card {
+    background: #fff;
+    width: min(92vw, 640px);
+    border-radius: 32px;
+    padding: 28px 24px 32px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.15);
+    text-align: center;
+  }
+  h1 { margin: 0 0 8px; font-size: 2.6rem; color: #ff6b6b; }
+  .subtitle { margin: 0 0 18px; font-size: 1.2rem; color: #666; }
+  .hidden { display: none !important; }
+
+  /* ---- Level menu ---- */
+  .level-btn {
+    display: flex; align-items: center; gap: 16px; width: 100%;
+    margin: 12px 0; padding: 16px 20px;
+    font: inherit; text-align: left;
+    border: none; border-radius: 22px; cursor: pointer; color: #fff;
+    transition: transform .1s;
+  }
+  .level-btn:hover { transform: scale(1.03); }
+  .level-btn .icon { font-size: 2.8rem; flex: none; }
+  .level-btn .name { display: block; font-size: 1.5rem; font-weight: bold; }
+  .level-btn .desc { display: block; font-size: 1rem; opacity: .95; margin-top: 2px; }
+  .level-btn .lock { display: inline-block; margin-top: 6px; font-size: .85rem; background: rgba(255,255,255,.25); padding: 2px 10px; border-radius: 10px; }
+  .lvl1 { background: #4ecdc4; }
+  .lvl2 { background: #ff9f43; }
+  .lvl3 { background: #a66cff; }
+  .plain-btn {
+    display: block; width: 100%; margin: 12px 0; padding: 18px;
+    font: inherit; font-size: 1.4rem; font-weight: bold;
+    border: none; border-radius: 22px; cursor: pointer; color: #fff;
+  }
+
+  /* ---- Game ---- */
+  .topbar { display: flex; justify-content: space-between; align-items: center; font-size: 1.2rem; min-height: 40px; }
+  .home-btn, .speak-btn {
+    font: inherit; font-size: 1rem; border: none; border-radius: 14px;
+    padding: 8px 14px; background: #eee; cursor: pointer;
+  }
+  .level-tag { font-weight: bold; color: #888; }
+  .stars { font-size: 1.3rem; }
+  .progress { height: 12px; background: #eee; border-radius: 6px; margin: 12px 0 8px; overflow: hidden; }
+  .progress > div { height: 100%; background: #ffd93d; width: 0; transition: width .3s; }
+  .test-banner {
+    margin: 12px 0 4px; padding: 10px; border-radius: 16px;
+    background: #f1e8ff; color: #7a3ff0; font-size: 1.2rem; font-weight: bold;
+  }
+
+  .picture {
+    font-size: 9rem; line-height: 1.1; margin: 12px auto 8px; user-select: none;
+    height: 260px; display: flex; align-items: center; justify-content: center;
+  }
+  .picture img {
+    max-width: 100%; max-height: 260px; border-radius: 24px;
+    border: 6px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,.18);
+  }
+  .picture.pop { animation: pop .4s; }
+  @keyframes pop { 50% { transform: scale(1.15); } }
+  .prompt { font-size: 1.3rem; margin: 0 0 12px; color: #555; }
+  .credits-link { display: inline-block; margin-top: 14px; font-size: .9rem; color: #888; }
+
+  /* Level 1: word choices */
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+  .choice {
+    font: inherit; font-size: 1.7rem; font-weight: bold;
+    padding: 18px 10px; border-radius: 20px; border: 4px solid #ddd;
+    background: #f9f9f9; cursor: pointer; color: #333;
+  }
+  .choice { display: flex; align-items: center; gap: 12px; text-align: left; }
+  .choice .key {
+    flex: none; width: 42px; height: 42px; border-radius: 12px;
+    background: #4ecdc4; color: #fff; font-size: 1.4rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .choice.wrong .key { background: #ff6b6b; }
+  .choice.right .key { background: #3cb371; }
+  .choice:hover:not(:disabled) { border-color: #4ecdc4; }
+  .key-tip { font-size: 1rem; color: #888; margin-top: 10px; }
+  .choice.right { background: #b8f2c0; border-color: #3cb371; }
+  .choice.wrong { background: #ffc9c9; border-color: #ff6b6b; animation: shake .4s; }
+  @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+  /* Letter slots (levels 2 and 3) */
+  .letters { display: flex; justify-content: center; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+  .letter {
+    width: 52px; height: 62px; border-radius: 12px; border: 3px solid #ccc;
+    font-size: 2rem; font-weight: bold; display: flex; align-items: center; justify-content: center;
+    text-transform: uppercase; background: #fafafa;
+  }
+  .letter.filled { border-color: #a66cff; background: #f1e8ff; }
+  .letter.right { border-color: #3cb371; background: #b8f2c0; }
+  .letter.wrong { border-color: #ff6b6b; background: #ffc9c9; }
+
+  /* Level 2: letter tiles */
+  .tiles { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .tile {
+    width: 60px; height: 64px; border-radius: 16px; border: none;
+    font: inherit; font-size: 2rem; font-weight: bold; text-transform: uppercase;
+    background: #ff9f43; color: #fff; cursor: pointer;
+    box-shadow: 0 5px 0 #d9771b; transition: transform .1s;
+  }
+  .tile:hover:not(:disabled) { transform: translateY(-3px); }
+  .tile:disabled { visibility: hidden; }
+  .tile.wrong { background: #ff6b6b; box-shadow: 0 5px 0 #c94646; animation: shake .4s; }
+  .tile.glow { animation: glow 1s infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 0 6px #ffd93d, 0 5px 0 #d9771b; } }
+
+  /* Level 3: typing */
+  .typing-row { display: flex; gap: 10px; justify-content: center; }
+  #typeInput {
+    font: inherit; font-size: 1.8rem; text-transform: uppercase; text-align: center;
+    width: 60%; padding: 12px; border-radius: 18px; border: 4px solid #a66cff; outline: none;
+  }
+  .go-btn, .hint-btn {
+    font: inherit; font-size: 1.3rem; font-weight: bold; border: none; border-radius: 18px;
+    padding: 0 20px; cursor: pointer; color: #fff;
+  }
+  .go-btn { background: #3cb371; }
+  .hint-btn { background: #ffb347; }
+  .tile-hint { margin-top: 14px; padding: 10px 20px; }
+
+  .feedback { min-height: 2.4rem; font-size: 1.6rem; font-weight: bold; margin-top: 16px; }
+  .feedback.good { color: #3cb371; }
+  .feedback.bad { color: #ff6b6b; }
+
+  .big-emoji { font-size: 6rem; }
+  .final-score { font-size: 2rem; margin: 10px 0 20px; }
+
+  .confetti { position: fixed; top: -40px; font-size: 2rem; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <!-- Start screen -->
+  <div id="startScreen">
+    <h1>🌈 Picture Match! 🌈</h1>
+    <p class="subtitle">Look at the picture. Can you find the word?</p>
+    <button class="level-btn lvl1" data-level="1">
+      <span class="icon">👆</span>
+      <span><span class="name">Level 1 · Pick the Word</span>
+      <span class="desc">See a picture and tap the right word out of 4 choices.</span></span>
+    </button>
+    <button class="level-btn lvl2" data-level="2">
+      <span class="icon">🧩</span>
+      <span><span class="name">Level 2 · Build the Word</span>
+      <span class="desc">Tap the letter tiles in the right order to spell the word.</span></span>
+    </button>
+    <button class="level-btn lvl3" data-level="3">
+      <span class="icon">⌨️</span>
+      <span><span class="name">Level 3 · Spell It!</span>
+      <span class="desc">Type the whole word all by yourself.</span>
+      <span class="lock">🔒 Spell one word to unlock</span></span>
+    </button>
+    <a class="credits-link" href="images/CREDITS.md" target="_blank">Photo credits</a>
+  </div>
+
+  <!-- Game screen (also used for the Level 3 spelling test) -->
+  <div id="gameScreen" class="hidden">
+    <div class="topbar">
+      <button class="home-btn" id="homeBtn">🏠 Home</button>
+      <span class="level-tag" id="levelTag"></span>
+      <span class="stars" id="scoreBox">⭐ <span id="score">0</span></span>
+    </div>
+    <div class="progress" id="progressWrap"><div id="progressBar"></div></div>
+    <div class="test-banner hidden" id="testBanner">🔒 Spelling Test: spell this word to unlock Level 3!</div>
+
+    <div class="picture" id="picture"></div>
+    <p class="prompt" id="prompt">What is this?</p>
+    <button class="speak-btn" id="speakBtn" title="Hear the word">🔊 Hear it</button>
+
+    <!-- Level 1 -->
+    <div id="choiceArea">
+      <div id="choices" class="choices"></div>
+      <div class="key-tip">Tip: press A, B, C or D on the keyboard!</div>
+    </div>
+
+    <!-- Level 2 -->
+    <div id="tileArea" class="hidden">
+      <div class="letters" id="tileSlots"></div>
+      <div class="tiles" id="tiles"></div>
+      <button class="hint-btn tile-hint" id="tileHintBtn">💡 Help me</button>
+    </div>
+
+    <!-- Level 3 + spelling test -->
+    <div id="typeArea" class="hidden">
+      <div class="letters" id="letters"></div>
+      <div class="typing-row">
+        <input id="typeInput" autocomplete="off" autocorrect="off" spellcheck="false">
+        <button class="go-btn" id="goBtn">✔</button>
+        <button class="hint-btn" id="hintBtn" title="Show a letter">💡</button>
+      </div>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+
+    <!-- Shown when the spelling test is missed -->
+    <div id="testFailArea" class="hidden">
+      <button class="plain-btn lvl3" id="testRetryBtn">🔁 Try another word</button>
+      <button class="plain-btn lvl2" id="testLvl2Btn">🧩 Practice with Level 2</button>
+    </div>
+  </div>
+
+  <!-- End screen -->
+  <div id="endScreen" class="hidden">
+    <div class="big-emoji" id="endEmoji">🏆</div>
+    <h1 id="endTitle">Great job!</h1>
+    <div class="final-score" id="finalScore"></div>
+    <button class="plain-btn lvl1" id="againBtn">🔁 Play Again</button>
+    <button class="plain-btn lvl3" id="menuBtn">🏠 Pick a Level</button>
+  </div>
+
+</div>
+
+<script>
+// ---- Word list: edit or add to this to change the game ----
+// photo: true  -> shows images/<word>.jpg (falls back to the emoji if the file is missing)
+// otherwise    -> shows the emoji
+const WORDS = [
+  { word: "dog", emoji: "🐶", photo: true },    { word: "cat", emoji: "🐱", photo: true },
+  { word: "fish", emoji: "🐟", photo: true },   { word: "frog", emoji: "🐸", photo: true },
+  { word: "pig", emoji: "🐷", photo: true },    { word: "cow", emoji: "🐮", photo: true },
+  { word: "duck", emoji: "🦆", photo: true },   { word: "bee", emoji: "🐝", photo: true },
+  { word: "lion", emoji: "🦁", photo: true },   { word: "bear", emoji: "🐻", photo: true },
+  { word: "apple", emoji: "🍎", photo: true },  { word: "banana", emoji: "🍌", photo: true },
+  { word: "cake", emoji: "🎂", photo: true },   { word: "egg", emoji: "🥚", photo: true },
+  { word: "pizza", emoji: "🍕", photo: true },  { word: "bus", emoji: "🚌", photo: true },
+  { word: "boat", emoji: "⛵", photo: true },   { word: "moon", emoji: "🌙", photo: true },
+  { word: "tree", emoji: "🌳", photo: true },   { word: "house", emoji: "🏠", photo: true },
+  { word: "shoe", emoji: "👟", photo: true },   { word: "bed", emoji: "🛏️", photo: true },
+  { word: "cup", emoji: "☕", photo: true },
+  { word: "car", emoji: "🚗" },   { word: "sun", emoji: "☀️" },
+  { word: "star", emoji: "⭐" },  { word: "ball", emoji: "⚽" },
+  { word: "hat", emoji: "🎩" },   { word: "book", emoji: "📕" },
+  { word: "key", emoji: "🔑" },
+  { word: "horse", emoji: "🐴", photo: true },  { word: "sheep", emoji: "🐑", photo: true },
+  { word: "goat", emoji: "🐐", photo: true },   { word: "zebra", emoji: "🦓", photo: true },
+  { word: "giraffe", emoji: "🦒", photo: true },{ word: "elephant", emoji: "🐘", photo: true },
+  { word: "monkey", emoji: "🐒", photo: true }, { word: "owl", emoji: "🦉", photo: true },
+  { word: "turtle", emoji: "🐢", photo: true }, { word: "penguin", emoji: "🐧", photo: true },
+  { word: "snail", emoji: "🐌", photo: true },  { word: "ladybug", emoji: "🐞", photo: true },
+  { word: "train", emoji: "🚆", photo: true },  { word: "bike", emoji: "🚲", photo: true },
+  { word: "truck", emoji: "🚚", photo: true },  { word: "chair", emoji: "🪑", photo: true },
+  { word: "sock", emoji: "🧦", photo: true },   { word: "carrot", emoji: "🥕", photo: true },
+  { word: "corn", emoji: "🌽", photo: true },
+  { word: "rabbit", emoji: "🐰" }, { word: "kite", emoji: "🪁" },
+  { word: "spoon", emoji: "🥄" },  { word: "grapes", emoji: "🍇" },
+  { word: "bread", emoji: "🍞" },
+];
+const ROUNDS = 10;
+const LEVEL_NAMES = { 1: "Pick the Word", 2: "Build the Word", 3: "Spell It!" };
+const CHEERS = ["Great job!", "Awesome!", "You got it!", "Super!", "Yay!", "Way to go!"];
+const TRY_AGAIN = ["Try again!", "Almost!", "Oops, try again!"];
+
+const $ = id => document.getElementById(id);
+let level = 1, mode = "game";            // mode: "game" or "test"
+let queue = [], round = 0, score = 0, current = null;
+let triedWrong = false, locked = false, nextTimer = null, testWord = null;
+
+function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 0.85; u.pitch = 1.2;
+  speechSynthesis.speak(u);
+}
+
+function show(screen) {
+  clearTimeout(nextTimer);
+  ["startScreen", "gameScreen", "endScreen"].forEach(s => $(s).classList.toggle("hidden", s !== screen));
+}
+
+// Show the area for the current level and hide the others
+function setupArea(lvl) {
+  $("choiceArea").classList.toggle("hidden", lvl !== 1);
+  $("tileArea").classList.toggle("hidden", lvl !== 2);
+  $("typeArea").classList.toggle("hidden", lvl !== 3);
+}
+
+function setPrompt() {
+  $("prompt").textContent = mode === "test" ? "Type the word, then press ✔"
+    : level === 1 ? "What is this? Pick the word!"
+    : level === 2 ? "What is this? Tap the letters in order!"
+    : "What is this? Type the word!";
+}
+
+// ---- Starting a level ----
+function chooseLevel(lvl) {
+  if (lvl === 3) startTest();
+  else startGame(lvl);
+}
+
+function startGame(lvl, skipWord) {
+  level = lvl; mode = "game"; round = 0; score = 0;
+  queue = shuffle(WORDS.filter(w => w.word !== skipWord)).slice(0, ROUNDS);
+  setupArea(level);
+  $("levelTag").textContent = `Level ${level}`;
+  ["scoreBox", "progressWrap"].forEach(id => $(id).classList.remove("hidden"));
+  $("testBanner").classList.add("hidden");
+  $("testFailArea").classList.add("hidden");
+  $("hintBtn").classList.remove("hidden");
+  setPrompt();
+  show("gameScreen");
+  nextRound();
+}
+
+// ---- Level 3 spelling test: spell one word to get in ----
+function startTest() {
+  level = 3; mode = "test";
+  const easy = WORDS.filter(w => w.word.length <= 4);
+  testWord = pick(easy.filter(w => !testWord || w.word !== testWord.word));
+  current = testWord;
+  triedWrong = false; locked = false;
+  setupArea(3);
+  $("levelTag").textContent = "Level 3";
+  ["scoreBox", "progressWrap"].forEach(id => $(id).classList.add("hidden"));
+  $("testBanner").classList.remove("hidden");
+  $("testFailArea").classList.add("hidden");
+  $("hintBtn").classList.add("hidden");   // no hints on the test
+  setFeedback("", "");
+  setPrompt();
+  show("gameScreen");
+  showPicture(current);
+  buildTyping();
+}
+
+function testResult(passed) {
+  locked = true;
+  $("typeInput").disabled = true;
+  if (passed) {
+    renderLetters("done");
+    setFeedback("🔓 You unlocked Level 3!", "good");
+    speak("You did it! Level 3 unlocked!");
+    confetti(30);
+    nextTimer = setTimeout(() => startGame(3, testWord.word), 2200);
+  } else {
+    renderLetters("check");
+    setFeedback(`Not quite! It is spelled ${testWord.word.toUpperCase()}`, "bad");
+    speak(`Good try! It is spelled ${[...testWord.word].join(", ")}. ${testWord.word}`);
+    $("testFailArea").classList.remove("hidden");
+  }
+}
+
+// ---- Rounds ----
+function nextRound() {
+  if (round >= ROUNDS) return endGame();
+  current = queue[round];
+  triedWrong = false; locked = false;
+  $("levelTag").textContent = `Level ${level} · ${round + 1} / ${ROUNDS}`;
+  $("score").textContent = score;
+  $("progressBar").style.width = `${(round / ROUNDS) * 100}%`;
+  setFeedback("", "");
+  showPicture(current);
+  if (level === 1) buildChoices();
+  else if (level === 2) buildTiles();
+  else buildTyping();
+}
+
+function showPicture(item) {
+  const pic = $("picture");
+  const pop = () => { pic.classList.remove("pop"); void pic.offsetWidth; pic.classList.add("pop"); };
+  if (!item.photo) { pic.textContent = item.emoji; pop(); return; }
+  const img = new Image();
+  img.alt = "";
+  img.onload = () => { if (current === item) { pic.replaceChildren(img); pop(); } };
+  img.onerror = () => { if (current === item) { pic.textContent = item.emoji || "❓"; pop(); } };
+  pic.textContent = "";
+  img.src = `images/${item.word}.jpg`;
+}
+
+function setFeedback(text, cls) {
+  $("feedback").textContent = text;
+  $("feedback").className = "feedback " + cls;
+}
+
+// ---- Level 1: pick the word ----
+function buildChoices() {
+  const others = shuffle(WORDS.filter(w => w.word !== current.word)).slice(0, 3);
+  const area = $("choices");
+  area.innerHTML = "";
+  shuffle([current, ...others]).forEach((opt, i) => {
+    const b = document.createElement("button");
+    b.className = "choice";
+    const key = document.createElement("span");
+    key.className = "key";
+    key.textContent = "ABCD"[i];
+    b.append(key, opt.word);
+    b.onclick = () => {
+      if (b.disabled) return;
+      if (locked) return;
+      if (opt.word === current.word) { b.classList.add("right"); correct(); }
+      else { b.classList.add("wrong"); b.disabled = true; wrong(); }
+    };
+    area.appendChild(b);
+  });
+}
+
+// ---- Level 2: build the word from letter tiles ----
+let placed = 0;
+function buildTiles() {
+  placed = 0;
+  const word = current.word;
+  let order = shuffle([...word]);
+  // make sure the tiles don't already spell the word
+  for (let i = 0; i < 5 && word.length > 1 && order.join("") === word; i++) order = shuffle([...word]);
+
+  const slots = $("tileSlots");
+  slots.innerHTML = "";
+  [...word].forEach(() => { const d = document.createElement("div"); d.className = "letter"; slots.appendChild(d); });
+
+  const tiles = $("tiles");
+  tiles.innerHTML = "";
+  order.forEach(ch => {
+    const t = document.createElement("button");
+    t.className = "tile";
+    t.textContent = ch;
+    t.onclick = () => tapTile(t, ch);
+    tiles.appendChild(t);
+  });
+}
+
+function tapTile(tile, ch) {
+  if (locked) return;
+  if (ch === current.word[placed]) {
+    const slot = $("tileSlots").children[placed];
+    slot.textContent = ch;
+    slot.classList.add("filled");
+    tile.disabled = true;
+    document.querySelectorAll(".tile.glow").forEach(t => t.classList.remove("glow"));
+    placed++;
+    if (placed === current.word.length) {
+      [...$("tileSlots").children].forEach(s => s.classList.add("right"));
+      correct();
+    }
+  } else {
+    tile.classList.remove("wrong"); void tile.offsetWidth; tile.classList.add("wrong");
+    setTimeout(() => tile.classList.remove("wrong"), 500);
+    wrong();
+  }
+}
+
+function tileHint() {
+  if (locked) return;
+  triedWrong = true;
+  const need = current.word[placed];
+  const t = [...document.querySelectorAll(".tile")].find(t => !t.disabled && t.textContent === need);
+  if (t) t.classList.add("glow");
+  speak(need);
+}
+
+// ---- Level 3: type the word ----
+let hintsShown = 0;
+function buildTyping() {
+  hintsShown = 0;
+  const input = $("typeInput");
+  input.value = "";
+  input.maxLength = current.word.length;
+  input.disabled = false;
+  renderLetters();
+  setTimeout(() => input.focus(), 50);
+}
+
+function renderLetters(state) {
+  const typed = $("typeInput").value.toLowerCase();
+  const box = $("letters");
+  box.innerHTML = "";
+  [...current.word].forEach((ch, i) => {
+    const d = document.createElement("div");
+    d.className = "letter";
+    const shown = typed[i] || (i < hintsShown ? ch : "");
+    d.textContent = shown;
+    if (shown) d.classList.add("filled");
+    if (state === "check" && typed[i]) d.classList.add(typed[i] === ch ? "right" : "wrong");
+    if (state === "done") d.classList.add("right");
+    box.appendChild(d);
+  });
+}
+
+function checkTyped() {
+  if (locked) return;
+  const typed = $("typeInput").value.trim().toLowerCase();
+  if (!typed) return;
+  if (mode === "test") return testResult(typed === current.word);
+  if (typed === current.word) {
+    renderLetters("done");
+    $("typeInput").disabled = true;
+    correct();
+  } else {
+    renderLetters("check");
+    wrong();
+  }
+}
+
+function giveHint() {
+  if (locked || mode === "test") return;
+  hintsShown = Math.min(hintsShown + 1, current.word.length);
+  triedWrong = true; // a hint means no star for this one
+  const input = $("typeInput");
+  input.value = (current.word.slice(0, hintsShown) + input.value.slice(hintsShown)).slice(0, current.word.length);
+  renderLetters();
+  input.focus();
+}
+
+// ---- Shared ----
+function correct() {
+  locked = true;
+  if (!triedWrong) score++;
+  $("score").textContent = score;
+  const cheer = pick(CHEERS);
+  setFeedback("🎉 " + cheer, "good");
+  speak(`${cheer} ${current.word}!`);
+  confetti(12);
+  round++;
+  nextTimer = setTimeout(nextRound, 1800);
+}
+
+function wrong() {
+  triedWrong = true;
+  const msg = pick(TRY_AGAIN);
+  setFeedback("🙈 " + msg, "bad");
+  speak(msg);
+}
+
+function endGame() {
+  $("progressBar").style.width = "100%";
+  const pct = score / ROUNDS;
+  $("endEmoji").textContent = pct === 1 ? "🏆" : pct >= .7 ? "🥇" : pct >= .4 ? "😊" : "🌱";
+  $("endTitle").textContent = pct === 1 ? "Perfect!" : pct >= .7 ? "Great job!" : "Good try!";
+  $("finalScore").textContent = `You got ${score} out of ${ROUNDS} stars! ` + "⭐".repeat(score);
+  show("endScreen");
+  speak($("endTitle").textContent);
+  if (pct >= .7) confetti(40);
+}
+
+function confetti(n) {
+  const bits = ["🎉", "⭐", "🎈", "✨", "🌟", "💖"];
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("span");
+    s.className = "confetti";
+    s.textContent = pick(bits);
+    s.style.left = Math.random() * 100 + "vw";
+    s.style.animationDuration = 1.5 + Math.random() * 1.5 + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 3200);
+  }
+}
+
+// ---- Wiring ----
+document.querySelectorAll("#startScreen .level-btn").forEach(b => b.onclick = () => chooseLevel(+b.dataset.level));
+$("homeBtn").onclick = () => { if ("speechSynthesis" in window) speechSynthesis.cancel(); show("startScreen"); };
+$("menuBtn").onclick = () => show("startScreen");
+$("againBtn").onclick = () => startGame(level);   // already unlocked, so Level 3 replays without the test
+$("speakBtn").onclick = () => speak(current.word);
+$("goBtn").onclick = checkTyped;
+$("hintBtn").onclick = giveHint;
+$("tileHintBtn").onclick = tileHint;
+$("testRetryBtn").onclick = startTest;
+$("testLvl2Btn").onclick = () => startGame(2);
+$("typeInput").addEventListener("input", e => {
+  e.target.value = e.target.value.replace(/[^a-z]/gi, "");
+  renderLetters();
+});
+$("typeInput").addEventListener("keydown", e => { if (e.key === "Enter") checkTyped(); });
+
+// Level 1 keyboard play: A/B/C/D (or 1-4) picks an answer
+document.addEventListener("keydown", e => {
+  if (level !== 1 || mode !== "game" || $("gameScreen").classList.contains("hidden")) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+  let i = "abcd".indexOf(e.key.toLowerCase());
+  if (i < 0) i = "1234".indexOf(e.key);
+  const btn = $("choices").children[i];
+  if (i >= 0 && btn) { e.preventDefault(); btn.click(); }
+});
+</script>
+</body>
+</html>
