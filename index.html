@@ -37,7 +37,9 @@
     border: none; border-radius: 22px; cursor: pointer; color: #fff;
     transition: transform .1s;
   }
-  .level-btn:hover { transform: scale(1.03); }
+  .level-btn:hover:enabled { transform: scale(1.03); }
+  .level-btn:disabled { background: #b5b5b5; cursor: not-allowed; }
+  .level-btn:disabled .icon { filter: grayscale(1); opacity: .6; }
   .level-btn .icon { font-size: 2.8rem; flex: none; }
   .level-btn .name { display: block; font-size: 1.5rem; font-weight: bold; }
   .level-btn .desc { display: block; font-size: 1rem; opacity: .95; margin-top: 2px; }
@@ -167,11 +169,11 @@
       <span><span class="name">Level 2 · Build the Word</span>
       <span class="desc">Tap the letter tiles in the right order to spell the word.</span></span>
     </button>
-    <button class="level-btn lvl3" data-level="3">
+    <button class="level-btn lvl3" id="lvl3Btn" data-level="3">
       <span class="icon">⌨️</span>
       <span><span class="name">Level 3 · Spell It!</span>
       <span class="desc">Type the whole word all by yourself.</span>
-      <span class="lock">🔒 Spell one word to unlock</span></span>
+      <span class="lock" id="lvl3Lock">🔒 Spell one word to unlock</span></span>
     </button>
     <a class="credits-link" href="images/CREDITS.md" target="_blank">Photo credits</a>
   </div>
@@ -214,12 +216,6 @@
     </div>
 
     <div class="feedback" id="feedback"></div>
-
-    <!-- Shown when the spelling test is missed -->
-    <div id="testFailArea" class="hidden">
-      <button class="plain-btn lvl3" id="testRetryBtn">🔁 Try another word</button>
-      <button class="plain-btn lvl2" id="testLvl2Btn">🧩 Practice with Level 2</button>
-    </div>
   </div>
 
   <!-- End screen -->
@@ -269,6 +265,7 @@ const WORDS = [
   { word: "bread", emoji: "🍞" },
 ];
 const ROUNDS = 10;
+const FAIL_DELAY = 5000;   // ms the right spelling stays up after a missed test, before going Home
 const LEVEL_NAMES = { 1: "Pick the Word", 2: "Build the Word", 3: "Spell It!" };
 const CHEERS = ["Great job!", "Awesome!", "You got it!", "Super!", "Yay!", "Way to go!"];
 const TRY_AGAIN = ["Try again!", "Almost!", "Oops, try again!"];
@@ -321,14 +318,26 @@ function startGame(lvl, skipWord) {
   $("levelTag").textContent = `Level ${level}`;
   ["scoreBox", "progressWrap"].forEach(id => $(id).classList.remove("hidden"));
   $("testBanner").classList.add("hidden");
-  $("testFailArea").classList.add("hidden");
   $("hintBtn").classList.remove("hidden");
   setPrompt();
   show("gameScreen");
   nextRound();
 }
 
-// ---- Level 3 spelling test: spell one word to get in ----
+// ---- Level 3 lock: missing the test closes Level 3 for this session ----
+// sessionStorage survives a page refresh but clears when the tab is closed
+const LOCK_KEY = "pictureMatchLevel3Locked";
+function lockLevel3() {
+  try { sessionStorage.setItem(LOCK_KEY, "1"); } catch (e) {}   // storage blocked: lock lasts until refresh
+  showLevel3Locked();
+}
+function showLevel3Locked() {
+  $("lvl3Btn").disabled = true;
+  $("lvl3Lock").textContent = "🔒 Closed for now. Practice Levels 1 and 2!";
+}
+try { if (sessionStorage.getItem(LOCK_KEY)) showLevel3Locked(); } catch (e) {}
+
+// ---- Level 3 spelling test: spell one word to get in (one try per session) ----
 function startTest() {
   level = 3; mode = "test";
   const easy = WORDS.filter(w => w.word.length <= 4);
@@ -339,7 +348,6 @@ function startTest() {
   $("levelTag").textContent = "Level 3";
   ["scoreBox", "progressWrap"].forEach(id => $(id).classList.add("hidden"));
   $("testBanner").classList.remove("hidden");
-  $("testFailArea").classList.add("hidden");
   $("hintBtn").classList.add("hidden");   // no hints on the test
   setFeedback("", "");
   setPrompt();
@@ -361,7 +369,8 @@ function testResult(passed) {
     renderLetters("check");
     setFeedback(`Not quite! It is spelled ${testWord.word.toUpperCase()}`, "bad");
     speak(`Good try! It is spelled ${[...testWord.word].join(", ")}. ${testWord.word}`);
-    $("testFailArea").classList.remove("hidden");
+    lockLevel3();
+    nextTimer = setTimeout(() => show("startScreen"), FAIL_DELAY);   // time to see the right spelling
   }
 }
 
@@ -578,8 +587,6 @@ $("speakBtn").onclick = () => speak(current.word);
 $("goBtn").onclick = checkTyped;
 $("hintBtn").onclick = giveHint;
 $("tileHintBtn").onclick = tileHint;
-$("testRetryBtn").onclick = startTest;
-$("testLvl2Btn").onclick = () => startGame(2);
 $("typeInput").addEventListener("input", e => {
   e.target.value = e.target.value.replace(/[^a-z]/gi, "");
   renderLetters();
