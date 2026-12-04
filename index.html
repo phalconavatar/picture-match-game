@@ -47,6 +47,7 @@
   .lvl1 { background: #4ecdc4; }
   .lvl2 { background: #ff9f43; }
   .lvl3 { background: #a66cff; }
+  .lvl4 { background: #ff6b9d; }
   .plain-btn {
     display: block; width: 100%; margin: 12px 0; padding: 18px;
     font: inherit; font-size: 1.4rem; font-weight: bold;
@@ -139,6 +140,7 @@
   }
   .go-btn { background: #3cb371; }
   .hint-btn { background: #ffb347; }
+  .hint-btn:disabled { opacity: .4; cursor: not-allowed; }
   .tile-hint { margin-top: 14px; padding: 10px 20px; }
 
   .feedback { min-height: 2.4rem; font-size: 1.6rem; font-weight: bold; margin-top: 16px; }
@@ -175,10 +177,16 @@
       <span class="desc">Type the whole word all by yourself.</span>
       <span class="lock" id="lvl3Lock">🔒 Spell one word to unlock</span></span>
     </button>
+    <button class="level-btn lvl4" id="lvl4Btn" data-level="4">
+      <span class="icon">🏅</span>
+      <span><span class="name">Level 4 · Spelling Star</span>
+      <span class="desc">Type the whole word, with only 1 hint per word.</span>
+      <span class="lock" id="lvl4Lock">🔒 Spell one word to unlock</span></span>
+    </button>
     <a class="credits-link" href="images/CREDITS.md" target="_blank">Photo credits</a>
   </div>
 
-  <!-- Game screen (also used for the Level 3 spelling test) -->
+  <!-- Game screen (also used for the Level 3 and 4 spelling tests) -->
   <div id="gameScreen" class="hidden">
     <div class="topbar">
       <button class="home-btn" id="homeBtn">🏠 Home</button>
@@ -186,7 +194,7 @@
       <span class="stars" id="scoreBox">⭐ <span id="score">0</span></span>
     </div>
     <div class="progress" id="progressWrap"><div id="progressBar"></div></div>
-    <div class="test-banner hidden" id="testBanner">🔒 Spelling Test: spell this word to unlock Level 3!</div>
+    <div class="test-banner hidden" id="testBanner"></div>
 
     <div class="picture" id="picture"></div>
     <p class="prompt" id="prompt">What is this?</p>
@@ -205,7 +213,7 @@
       <button class="hint-btn tile-hint" id="tileHintBtn">💡 Help me</button>
     </div>
 
-    <!-- Level 3 + spelling test -->
+    <!-- Levels 3-4 + spelling tests -->
     <div id="typeArea" class="hidden">
       <div class="letters" id="letters"></div>
       <div class="typing-row">
@@ -266,7 +274,8 @@ const WORDS = [
 ];
 const ROUNDS = 10;
 const FAIL_DELAY = 5000;   // ms the right spelling stays up after a missed test, before going Home
-const LEVEL_NAMES = { 1: "Pick the Word", 2: "Build the Word", 3: "Spell It!" };
+const LEVEL_NAMES = { 1: "Pick the Word", 2: "Build the Word", 3: "Spell It!", 4: "Spelling Star" };
+const LEVEL4_HINTS = 1;    // hints allowed per word on Level 4
 const CHEERS = ["Great job!", "Awesome!", "You got it!", "Super!", "Yay!", "Way to go!"];
 const TRY_AGAIN = ["Try again!", "Almost!", "Oops, try again!"];
 
@@ -295,7 +304,7 @@ function show(screen) {
 function setupArea(lvl) {
   $("choiceArea").classList.toggle("hidden", lvl !== 1);
   $("tileArea").classList.toggle("hidden", lvl !== 2);
-  $("typeArea").classList.toggle("hidden", lvl !== 3);
+  $("typeArea").classList.toggle("hidden", lvl < 3);
 }
 
 function setPrompt() {
@@ -307,7 +316,7 @@ function setPrompt() {
 
 // ---- Starting a level ----
 function chooseLevel(lvl) {
-  if (lvl === 3) startTest();
+  if (lvl >= 3) startTest(lvl);
   else startGame(lvl);
 }
 
@@ -324,28 +333,29 @@ function startGame(lvl, skipWord) {
   nextRound();
 }
 
-// ---- Level 3 lock: missing the test closes Level 3 for this session ----
+// ---- Level 3/4 locks: missing a level's test closes that level for this session ----
 // sessionStorage survives a page refresh but clears when the tab is closed
-const LOCK_KEY = "pictureMatchLevel3Locked";
-function lockLevel3() {
-  try { sessionStorage.setItem(LOCK_KEY, "1"); } catch (e) {}   // storage blocked: lock lasts until refresh
-  showLevel3Locked();
+const lockKey = lvl => `pictureMatchLevel${lvl}Locked`;
+function lockLevel(lvl) {
+  try { sessionStorage.setItem(lockKey(lvl), "1"); } catch (e) {}   // storage blocked: lock lasts until refresh
+  showLevelLocked(lvl);
 }
-function showLevel3Locked() {
-  $("lvl3Btn").disabled = true;
-  $("lvl3Lock").textContent = "🔒 Closed for now. Practice Levels 1 and 2!";
+function showLevelLocked(lvl) {
+  $(`lvl${lvl}Btn`).disabled = true;
+  $(`lvl${lvl}Lock`).textContent = "🔒 Closed for now. Practice the other levels!";
 }
-try { if (sessionStorage.getItem(LOCK_KEY)) showLevel3Locked(); } catch (e) {}
+[3, 4].forEach(lvl => { try { if (sessionStorage.getItem(lockKey(lvl))) showLevelLocked(lvl); } catch (e) {} });
 
-// ---- Level 3 spelling test: spell one word to get in (one try per session) ----
-function startTest() {
-  level = 3; mode = "test";
+// ---- Level 3/4 spelling test: spell one word to get in (one try per session) ----
+function startTest(lvl) {
+  level = lvl; mode = "test";
   const easy = WORDS.filter(w => w.word.length <= 4);
   testWord = pick(easy.filter(w => !testWord || w.word !== testWord.word));
   current = testWord;
   triedWrong = false; locked = false;
-  setupArea(3);
-  $("levelTag").textContent = "Level 3";
+  setupArea(level);
+  $("levelTag").textContent = `Level ${level}`;
+  $("testBanner").textContent = `🔒 Spelling Test: spell this word to unlock Level ${level}!`;
   ["scoreBox", "progressWrap"].forEach(id => $(id).classList.add("hidden"));
   $("testBanner").classList.remove("hidden");
   $("hintBtn").classList.add("hidden");   // no hints on the test
@@ -361,15 +371,15 @@ function testResult(passed) {
   $("typeInput").disabled = true;
   if (passed) {
     renderLetters("done");
-    setFeedback("🔓 You unlocked Level 3!", "good");
-    speak("You did it! Level 3 unlocked!");
+    setFeedback(`🔓 You unlocked Level ${level}!`, "good");
+    speak(`You did it! Level ${level} unlocked!`);
     confetti(30);
-    nextTimer = setTimeout(() => startGame(3, testWord.word), 2200);
+    nextTimer = setTimeout(() => startGame(level, testWord.word), 2200);
   } else {
     renderLetters("check");
     setFeedback(`Not quite! It is spelled ${testWord.word.toUpperCase()}`, "bad");
     speak(`Good try! It is spelled ${[...testWord.word].join(", ")}. ${testWord.word}`);
-    lockLevel3();
+    lockLevel(level);
     nextTimer = setTimeout(() => show("startScreen"), FAIL_DELAY);   // time to see the right spelling
   }
 }
@@ -481,10 +491,12 @@ function tileHint() {
   speak(need);
 }
 
-// ---- Level 3: type the word ----
+// ---- Levels 3-4: type the word ----
 let hintsShown = 0;
 function buildTyping() {
   hintsShown = 0;
+  $("hintBtn").disabled = false;
+  $("hintBtn").title = level === 4 ? "Show a letter (1 per word)" : "Show a letter";
   const input = $("typeInput");
   input.value = "";
   input.maxLength = current.word.length;
@@ -526,7 +538,9 @@ function checkTyped() {
 
 function giveHint() {
   if (locked || mode === "test") return;
+  if (level === 4 && hintsShown >= LEVEL4_HINTS) return;
   hintsShown = Math.min(hintsShown + 1, current.word.length);
+  if (level === 4 && hintsShown >= LEVEL4_HINTS) $("hintBtn").disabled = true;
   triedWrong = true; // a hint means no star for this one
   const input = $("typeInput");
   input.value = (current.word.slice(0, hintsShown) + input.value.slice(hintsShown)).slice(0, current.word.length);
@@ -582,7 +596,7 @@ function confetti(n) {
 document.querySelectorAll("#startScreen .level-btn").forEach(b => b.onclick = () => chooseLevel(+b.dataset.level));
 $("homeBtn").onclick = () => { if ("speechSynthesis" in window) speechSynthesis.cancel(); show("startScreen"); };
 $("menuBtn").onclick = () => show("startScreen");
-$("againBtn").onclick = () => startGame(level);   // already unlocked, so Level 3 replays without the test
+$("againBtn").onclick = () => startGame(level);   // already unlocked, so Levels 3-4 replay without the test
 $("speakBtn").onclick = () => speak(current.word);
 $("goBtn").onclick = checkTyped;
 $("hintBtn").onclick = giveHint;
