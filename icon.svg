@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#ff6b6b"/>
+  <defs>
+    <clipPath id="pic"><rect x="96" y="126" width="320" height="260" rx="28"/></clipPath>
+  </defs>
+  <rect x="96" y="126" width="320" height="260" rx="28" fill="#9ee0ff"/>
+  <g clip-path="url(#pic)" stroke="#2d2a4a" stroke-width="14" stroke-linejoin="round">
+    <circle cx="336" cy="200" r="38" fill="#ffd23f"/>
+    <ellipse cx="370" cy="420" rx="170" ry="120" fill="#3fbf5f"/>
+    <ellipse cx="150" cy="430" rx="160" ry="125" fill="#3fbf5f"/>
+  </g>
+  <rect x="96" y="126" width="320" height="260" rx="28" fill="none" stroke="#2d2a4a" stroke-width="16"/>
+</svg>
